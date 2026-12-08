@@ -16,29 +16,34 @@ public class ProductoPerecedero extends Producto {
     private LocalDate fechaVencimiento;
     private String numeroLote;
 
-    public ProductoPerecedero(String codigo, String nombre, double precioBase, int stockDisponible,
-                              LocalDate fechaVencimiento, String numeroLote) {
-        super(codigo, nombre, precioBase, stockDisponible);
-        this.fechaVencimiento = fechaVencimiento;
-        this.numeroLote = numeroLote;
+    public ProductoPerecedero(String codigo, String nombre, double precioBase, int stock,
+                              boolean exentoISV, LocalDate fechaVencimiento, String numeroLote) {
+        super(codigo, nombre, precioBase, stock, exentoISV);
+        this.fechaVencimiento = null;
+        this.numeroLote = "";
+        setFechaVencimiento(fechaVencimiento);
+        setNumeroLote(numeroLote);
     }
 
     public long diasParaVencer() {
+        if (fechaVencimiento == null) {
+            return 0;
+        }
         return ChronoUnit.DAYS.between(LocalDate.now(), fechaVencimiento);
     }
 
     @Override
-    public double calcularPrecioFinal(int cantidad) {
-        double precioUnitario = getPrecioBase();
-
-        // Si vence en 7 dias o menos, se aplica 25% de descuento
+    public double calcularDescuento() {
         if (diasParaVencer() <= 7) {
-            precioUnitario = precioUnitario * 0.75;
+            return getPrecioBase() * 0.25;
         }
+        return 0.0;
+    }
 
-        double subtotal = precioUnitario * cantidad;
-        double isv = subtotal * 0.15;
-        return subtotal + isv;
+    @Override
+    public double calcularPrecioFinal() {
+        double neto = getPrecioBase() - calcularDescuento();
+        return neto + calcularISV(neto);
     }
 
     @Override
@@ -47,24 +52,45 @@ public class ProductoPerecedero extends Producto {
     }
 
     @Override
-    public String getDatoExtra() {
-        DateTimeFormatter formato = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        return "Vence: " + fechaVencimiento.format(formato) + " | Lote: " + numeroLote;
+    public String generarResumen() {
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/mm/yyyy");
+        return "Lote: " + numeroLote + " Vence: " + fechaVencimiento.format(fmt)
+                + " (" + diasParaVencer() + " días)";
+    }
+
+    @Override
+    public boolean esValido() {
+        return datosBaseValidos() && fechaVencimiento != null && !numeroLote.isEmpty();
+    }
+
+    @Override
+    public String toCSV() {
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/mm/yyyy");
+        return "PERECEDERO;" + getCodigo() + ";" + getNombre() + ";" + getPrecioBase() + ";"
+                + getStock() + ";" + isExentoISV() + ";" + fechaVencimiento.format(fmt) + ";" + numeroLote;
     }
 
     public LocalDate getFechaVencimiento() {
         return fechaVencimiento;
     }
 
-    public void setFechaVencimiento(LocalDate fechaVencimiento) {
-        this.fechaVencimiento = fechaVencimiento;
+    public final boolean setFechaVencimiento(LocalDate fechaVencimiento) {
+        if (fechaVencimiento != null) {
+            this.fechaVencimiento = fechaVencimiento;
+            return true;
+        }
+        return false;
     }
 
     public String getNumeroLote() {
         return numeroLote;
     }
 
-    public void setNumeroLote(String numeroLote) {
-        this.numeroLote = numeroLote;
+    public final boolean setNumeroLote(String numeroLote) {
+        if (numeroLote != null && !numeroLote.trim().isEmpty()) {
+            this.numeroLote = numeroLote.trim().toUpperCase();
+            return true;
+        }
+        return false;
     }
 }
